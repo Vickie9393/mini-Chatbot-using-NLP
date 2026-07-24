@@ -1,69 +1,53 @@
 import streamlit as st
+import numpy as np
 import joblib
+import time
+from sklearn.metrics.pairwise import cosine_similarity
 
-# Load model and vectorizer
-model = joblib.load("chatbot_model.pkl")
+# 1. Load the pre-trained data directly
 vectorizer = joblib.load("vectorizer.pkl")
+X_vector = joblib.load("question_vectors.pkl")
+df = joblib.load("chatbot_data.pkl")
+y = df['Answer']
 
-# Page Configuration
-st.set_page_config(
-    page_title="AI Educational Chatbot",
-    page_icon="🤖",
-    layout="centered"
-)
+st.title("Mini Chatbot")
 
-# Title
-st.title("🤖 AI Educational Chatbot")
-st.write("Ask me anything about Artificial Intelligence and Machine Learning!")
-
-# Initialize chat history
 if "messages" not in st.session_state:
-    st.session_state.messages = []
+    st.session_state.messages = [{"role": "assistant", "content": "Let's start chatting! 👇"}]
 
-# Display previous messages
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.write(msg["content"])
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
 
-# User input
-user_input = st.chat_input("Type your question here...")
-
-if user_input:
-
-    # Show user message
-    st.session_state.messages.append(
-        {"role": "user", "content": user_input}
-    )
-
+if prompt := st.chat_input("What is up?"):
+    # Add user message to chat history
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    # Display user message in chat message container
     with st.chat_message("user"):
-        st.write(user_input)
+        st.markdown(prompt)
 
-    # Predict response
-    user_vector = vectorizer.transform([user_input])
-    response = model.predict(user_vector)[0]
-
-    # Show bot response
+    # Display assistant response in chat message container
     with st.chat_message("assistant"):
-        st.write(response)
+        message_placeholder = st.empty()
+        full_response = ""
+        
+       
+        user_vector = vectorizer.transform([prompt])
+        similarities = cosine_similarity(user_vector, X_vector)
+        closest_match_idx = np.argmax(similarities)
+   
+        if similarities[0][closest_match_idx] < 0.2:
+            assistant_response = "I'm sorry, I don't understand that question."
+        else:
+            assistant_response = y.iloc[closest_match_idx]
+        
 
-    st.session_state.messages.append(
-        {"role": "assistant", "content": response}
-    )
-
-# Sidebar
-with st.sidebar:
-    st.title("📌 About")
-
-    st.write("""
-This chatbot is developed using:
-
-- Python
-- Streamlit
-- TF-IDF
-- Logistic Regression
-- Scikit-learn
-    """)
-
-    if st.button("🗑 Clear Chat"):
-        st.session_state.messages = []
-        st.rerun()
+        
+        for chunk in assistant_response.split():
+            full_response += chunk + " "
+            time.sleep(0.05)
+            # Add a blinking cursor to simulate typing
+            message_placeholder.markdown(full_response + "▌")
+        message_placeholder.markdown(full_response)
+        
+    st.session_state.messages.append({"role": "assistant", "content": full_response})
