@@ -1,6 +1,5 @@
-streamlit>=1.40.0
+streamlit
 pandas
 numpy
 scikit-learn
 joblib
-starlette>=0.40.0
